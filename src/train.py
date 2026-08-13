@@ -17,8 +17,6 @@ from sklearn.metrics import (
     recall_score,
 )
 from sklearn.model_selection import train_test_split
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
 
 
 # ---------------------------------------------------------
@@ -31,6 +29,9 @@ phishing_websites = fetch_ucirepo(id=327)
 
 X = phishing_websites.data.features.copy()
 y = phishing_websites.data.targets.copy()
+
+# Make sure features are numeric
+X = X.astype("float64")
 
 # Convert target to a 1-dimensional Series
 y = y.squeeze()
@@ -46,11 +47,11 @@ print(y.value_counts())
 # ---------------------------------------------------------
 # 2. Convert labels
 # ---------------------------------------------------------
-# UCI uses:
+# Original UCI labels:
 # -1 = phishing
 #  1 = legitimate
 #
-# We will make our project easier to understand:
+# Our labels:
 # 1 = phishing
 # 0 = legitimate
 
@@ -66,7 +67,7 @@ y = y.map({
 
 # First split:
 # 70% training
-# 30% temporary
+# 30% temporary data
 
 X_train, X_temp, y_train, y_temp = train_test_split(
     X,
@@ -77,7 +78,7 @@ X_train, X_temp, y_train, y_temp = train_test_split(
 )
 
 # Second split:
-# Split the temporary 30% into:
+# Temporary 30% becomes:
 # 15% validation
 # 15% test
 
@@ -96,26 +97,20 @@ print(f"Test samples:       {len(X_test)}")
 
 
 # ---------------------------------------------------------
-# 4. Create ML pipeline
+# 4. Create Logistic Regression model
 # ---------------------------------------------------------
 
 def create_model(c_value):
-    return Pipeline([
-        ("scaler", StandardScaler()),
-        (
-            "model",
-            LogisticRegression(
-                C=c_value,
-                max_iter=1000,
-                solver="liblinear",
-                random_state=42
-            )
-        )
-    ])
+    return LogisticRegression(
+        C=c_value,
+        max_iter=1000,
+        solver="liblinear",
+        random_state=42
+    )
 
 
 # ---------------------------------------------------------
-# 5. Train several simple models
+# 5. Train models and evaluate on validation set
 # ---------------------------------------------------------
 
 c_values = [0.1, 1.0, 10.0]
@@ -128,11 +123,16 @@ for c_value in c_values:
 
     model = create_model(c_value)
 
-    model.fit(X_train, y_train)
+    model.fit(
+        X_train,
+        y_train
+    )
 
-    validation_predictions = model.predict(X_val)
+    validation_predictions = model.predict(
+        X_val
+    )
 
-    f1 = f1_score(
+    validation_f1 = f1_score(
         y_val,
         validation_predictions
     )
@@ -140,18 +140,18 @@ for c_value in c_values:
     validation_results.append(
         {
             "C": c_value,
-            "F1 Score": f1
+            "F1 Score": validation_f1
         }
     )
 
     print(
         f"C = {c_value:<5} "
-        f"Validation F1 = {f1:.4f}"
+        f"Validation F1 = {validation_f1:.4f}"
     )
 
 
 # ---------------------------------------------------------
-# 6. Select the best model using validation performance
+# 6. Select best model
 # ---------------------------------------------------------
 
 best_result = max(
@@ -179,10 +179,12 @@ final_model.fit(
 
 
 # ---------------------------------------------------------
-# 8. Evaluate on TEST data
+# 8. Evaluate final model on TEST set
 # ---------------------------------------------------------
 
-test_predictions = final_model.predict(X_test)
+test_predictions = final_model.predict(
+    X_test
+)
 
 accuracy = accuracy_score(
     y_test,
@@ -213,7 +215,13 @@ print(f"Precision: {precision:.4f}")
 print(f"Recall   : {recall:.4f}")
 print(f"F1 Score : {f1:.4f}")
 
+
+# ---------------------------------------------------------
+# 9. Classification report
+# ---------------------------------------------------------
+
 print("\nClassification Report:")
+
 print(
     classification_report(
         y_test,
@@ -227,7 +235,7 @@ print(
 
 
 # ---------------------------------------------------------
-# 9. Confusion matrix
+# 10. Create confusion matrix
 # ---------------------------------------------------------
 
 cm = confusion_matrix(
@@ -245,9 +253,14 @@ display = ConfusionMatrixDisplay(
 
 display.plot()
 
-plt.title("Phishing Website Detection - Confusion Matrix")
+plt.title(
+    "Phishing Website Detection - Confusion Matrix"
+)
 
-os.makedirs("outputs", exist_ok=True)
+os.makedirs(
+    "outputs",
+    exist_ok=True
+)
 
 plt.savefig(
     "outputs/confusion_matrix.png",
@@ -256,22 +269,42 @@ plt.savefig(
 
 plt.close()
 
-print("\nConfusion matrix saved to:")
-print("outputs/confusion_matrix.png")
+print(
+    "\nConfusion matrix saved to:"
+)
+
+print(
+    "outputs/confusion_matrix.png"
+)
 
 
 # ---------------------------------------------------------
-# 10. Save trained model
+# 11. Save trained model
 # ---------------------------------------------------------
 
-os.makedirs("models", exist_ok=True)
+os.makedirs(
+    "models",
+    exist_ok=True
+)
 
 joblib.dump(
     final_model,
     "models/phishing_model.joblib"
 )
 
-print("\nTrained model saved to:")
-print("models/phishing_model.joblib")
+print(
+    "\nTrained model saved to:"
+)
 
-print("\nProject completed successfully!")
+print(
+    "models/phishing_model.joblib"
+)
+
+
+# ---------------------------------------------------------
+# 12. Finished
+# ---------------------------------------------------------
+
+print(
+    "\nProject completed successfully!"
+)
